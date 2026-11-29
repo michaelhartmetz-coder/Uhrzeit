@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uhrzeit DE</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Uhrzeit DE">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1418">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<style>
+  :root {
+    --bg: #0f1418; --panel: #172027; --fg: #e6edf2; --muted: #93a2ae; --line: #2a3640; --accent: #3cc7b0;
+    --font-digits: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    --font-text: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #eef1f4; --panel: #ffffff; --fg: #16202a; --muted: #5d6b78; --line: #d5dce3; --accent: #0a7f6f; color-scheme: light; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--fg); font-family: var(--font-text);
+    display: grid; place-items: center;
+    padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+             max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    -webkit-user-select: none; user-select: none;
+  }
+  .panel {
+    width: 100%; max-width: 720px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 18px; padding: clamp(24px, 6vw, 48px); display: grid; gap: 20px;
+  }
+  .head {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+  }
+  .live { display: inline-flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+  .time {
+    font-family: var(--font-digits); font-weight: 300; font-variant-numeric: tabular-nums;
+    font-size: clamp(3rem, 17vw, 7.5rem); line-height: 1; letter-spacing: -0.02em; white-space: nowrap;
+  }
+  .time .sec { color: var(--muted); font-size: 0.5em; margin-left: 0.1em; }
+  .date { font-size: clamp(1rem, 4.5vw, 1.25rem); font-weight: 500; }
+  .bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .bar span { display: block; height: 100%; width: 0; background: var(--accent); }
+  .meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; border-top: 1px solid var(--line); padding-top: 16px; margin: 0; }
+  .meta div { display: grid; gap: 4px; min-width: 0; }
+  .meta dt { font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .meta dd { margin: 0; font-family: var(--font-digits); font-weight: 500; font-variant-numeric: tabular-nums; }
+  @media (max-width: 420px) { .meta { grid-template-columns: 1fr 1fr; } }
+  @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+</style>
+</head>
+<body>
+<main class="panel">
+  <div class="head">
+    <span>Deutschland · Europe/Berlin</span>
+    <span class="live"><span class="dot"></span><span id="zone">MEZ</span></span>
+  </div>
+  <div class="time" id="time">--:--<span class="sec">:--</span></div>
+  <div class="date" id="date">–</div>
+  <div class="bar" aria-hidden="true"><span id="bar"></span></div>
+  <dl class="meta">
+    <div><dt>UTC-Versatz</dt><dd id="offset">–</dd></div>
+    <div><dt>Kalenderwoche</dt><dd id="kw">–</dd></div>
+    <div><dt>Tag im Jahr</dt><dd id="doy">–</dd></div>
+  </dl>
+</main>
+
+<script>
+  const TZ = "Europe/Berlin";
+  const partsFmt = new Intl.DateTimeFormat("de-DE", {
+    timeZone: TZ, hour: "2-digit", minute: "2-digit", second: "2-digit",
+    year: "numeric", month: "2-digit", day: "2-digit", hourCycle: "h23", timeZoneName: "longOffset"
+  });
+  const dateFmt = new Intl.DateTimeFormat("de-DE", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+  function isoWeek(y, m, d) {
+    const t = new Date(Date.UTC(y, m - 1, d));
+    const day = t.getUTCDay() || 7;
+    t.setUTCDate(t.getUTCDate() + 4 - day);
+    const yStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+    return Math.ceil(((t - yStart) / 86400000 + 1) / 7);
+  }
+  const el = id => document.getElementById(id);
+
+  function tick() {
+    const now = new Date();
+    const p = Object.fromEntries(partsFmt.formatToParts(now).map(x => [x.type, x.value]));
+    el("time").innerHTML = `${p.hour}:${p.minute}<span class="sec">:${p.second}</span>`;
+    el("date").textContent = dateFmt.format(now);
+    const off = (p.timeZoneName || "GMT+01:00").replace("GMT", "UTC");
+    el("offset").textContent = off;
+    el("zone").textContent = off.includes("+02") ? "MESZ (Sommerzeit)" : "MEZ (Winterzeit)";
+    const y = +p.year, mo = +p.month, d = +p.day;
+    el("kw").textContent = String(isoWeek(y, mo, d)).padStart(2, "0");
+    el("doy").textContent = Math.round((Date.UTC(y, mo - 1, d) - Date.UTC(y, 0, 1)) / 86400000) + 1;
+    el("bar").style.width = ((+p.second + now.getMilliseconds() / 1000) / 60 * 100) + "%";
+  }
+  tick();
+  setInterval(tick, 200);
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+</script>
+</body>
+</html>
